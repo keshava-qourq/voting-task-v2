@@ -2,6 +2,430 @@
 openapi: 3.1.0
 info:
   title: Voting task V2
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Log in with email and password. Returns a generic error without revealing
+        which field was wrong.
+      description: Log in with email and password. Returns a generic error without
+        revealing which field was wrong.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: 200 {token, user:{id,name,bio}} or 401 generic invalid credentials
+  /auth/logout:
+    post:
+      summary: Revoke the current session token on the server.
+      description: Revoke the current session token on the server.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (none)
+      responses:
+        '200':
+          description: 204 No Content
+      security:
+      - bearerAuth: []
+  /auth/signup:
+    post:
+      summary: Create an account and start a session. Validates name, email format,
+        email uniqueness (case-insensitive) and password >=
+      description: Create an account and start a session. Validates name, email format,
+        email uniqueness (case-insensitive) and password >= 8 chars.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{name, email, password}'
+      responses:
+        '200':
+          description: 201 {token, user:{id,name,bio}} or 409 email already registered
+            or 422 field errors
+  /comments/{id}:
+    delete:
+      summary: Delete own comment; comment count decreases. Refuses others' comments.
+      description: Delete own comment; comment count decreases. Refuses others' comments.
+      operationId: delete_comments_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 or 403 not the author
+      security:
+      - bearerAuth: []
+  /feed:
+    get:
+      summary: 'Home feed: posts from followed members and self, newest first, paginated,
+        with author, time, like count, comment count a'
+      description: 'Home feed: posts from followed members and self, newest first,
+        paginated, with author, time, like count, comment count and liked_by_me.'
+      operationId: get_feed
+      parameters: []
+      responses:
+        '200':
+          description: 200 {posts:[...], next_cursor} with empty state hint when none
+      security:
+      - bearerAuth: []
+  /me:
+    get:
+      summary: Return the logged-in member's profile.
+      description: Return the logged-in member's profile.
+      operationId: get_me
+      parameters: []
+      responses:
+        '200':
+          description: 200 {id, name, bio}
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update own name (<=50) and bio (<=160). Rejects empty name or over-limit
+        values.
+      description: Update own name (<=50) and bio (<=160). Rejects empty name or over-limit
+        values.
+      operationId: patch_me
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{name, bio}'
+      responses:
+        '200':
+          description: 200 {id, name, bio} or 422 field errors
+      security:
+      - bearerAuth: []
+  /posts:
+    post:
+      summary: Create a plain-text post of 1 to 280 characters.
+      description: Create a plain-text post of 1 to 280 characters.
+      operationId: post_posts
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{content}'
+      responses:
+        '200':
+          description: 201 {id, content, author, created_at} or 422 limit message
+      security:
+      - bearerAuth: []
+  /posts/{id}:
+    delete:
+      summary: Delete own post; cascades comments and likes. Refuses others' posts.
+      description: Delete own post; cascades comments and likes. Refuses others' posts.
+      operationId: delete_posts_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 or 403 not the author
+      security:
+      - bearerAuth: []
+  /posts/{id}/comments:
+    get:
+      summary: Comments under a post, oldest first.
+      description: Comments under a post, oldest first.
+      operationId: get_posts_id_comments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {comments:[{id,author,content,created_at}], next_cursor}
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a plain-text comment of 1 to 280 characters.
+      description: Add a plain-text comment of 1 to 280 characters.
+      operationId: post_posts_id_comments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{content}'
+      responses:
+        '200':
+          description: 201 {id, content, author, created_at} or 422 limit message
+      security:
+      - bearerAuth: []
+  /posts/{id}/like:
+    post:
+      summary: Like a post. Idempotent, at most one like per member.
+      description: Like a post. Idempotent, at most one like per member.
+      operationId: post_posts_id_like
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (none)
+      responses:
+        '200':
+          description: 200 {liked:true, like_count}
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove own like.
+      description: Remove own like.
+      operationId: delete_posts_id_like
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {liked:false, like_count}
+      security:
+      - bearerAuth: []
+  /users:
+    get:
+      summary: List all members, each linking to their profile, to find people to
+        follow.
+      description: List all members, each linking to their profile, to find people
+        to follow.
+      operationId: get_users
+      parameters: []
+      responses:
+        '200':
+          description: 200 {users:[{id,name,bio,is_following}], next_cursor}
+      security:
+      - bearerAuth: []
+  /users/{id}:
+    get:
+      summary: 'View a member''s profile: name, bio, follower and following counts,
+        is_following flag. Email is never returned.'
+      description: 'View a member''s profile: name, bio, follower and following counts,
+        is_following flag. Email is never returned.'
+      operationId: get_users_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {id, name, bio, follower_count, following_count, is_following}
+            or 401
+      security:
+      - bearerAuth: []
+  /users/{id}/follow:
+    post:
+      summary: Follow a member immediately. Idempotent, refuses following self.
+      description: Follow a member immediately. Idempotent, refuses following self.
+      operationId: post_users_id_follow
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (none)
+      responses:
+        '200':
+          description: 200 {is_following:true} or 400 cannot follow self
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Unfollow a member immediately so their posts leave the feed.
+      description: Unfollow a member immediately so their posts leave the feed.
+      operationId: delete_users_id_follow
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {is_following:false}
+      security:
+      - bearerAuth: []
+  /users/{id}/posts:
+    get:
+      summary: A member's posts, newest first, with like and comment counts.
+      description: A member's posts, newest first, with like and comment counts.
+      operationId: get_users_id_posts
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 {posts:[...], next_cursor}
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        bio:
+          type: string
+        password_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - email
+      - password_hash
+      - created_at
+    sessions:
+      type: object
+      properties:
+        token:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        last_activity_at:
+          type: string
+          format: date-time
+      required:
+      - token
+      - user_id
+      - created_at
+      - last_activity_at
+    posts:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - author_id
+      - content
+      - created_at
+    comments:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        post_id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - post_id
+      - author_id
+      - content
+      - created_at
+    likes:
+      type: object
+      properties:
+        post_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - post_id
+      - user_id
+      - created_at
+    follows:
+      type: object
+      properties:
+        follower_id:
+          type: string
+          format: uuid
+        followee_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - follower_id
+      - followee_id
+      - created_at
